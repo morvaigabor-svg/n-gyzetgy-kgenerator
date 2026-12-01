@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Négyzetgyökvonás-generátor</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b; --border: #e2e8f0;
+      --primary: #2563eb; --primary-hover: #1d4ed8; --accent-bg: #eff6ff;
+      --ok: #16a34a; --ok-bg: #f0fdf4; --bad: #dc2626; --bad-bg: #fef2f2; --warn-bg: #fffbeb; --warn: #b45309;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; padding: 2rem 1rem; }
+    .container { max-width: 860px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 1.5rem; }
+    h1 { font-size: 1.65rem; font-weight: 700; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 8px rgba(15,23,42,.04); margin-bottom: 1.25rem; }
+    .controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .75rem 1.25rem; margin-bottom: 1rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+    button { cursor: pointer; font-family: inherit; font-size: .95rem; font-weight: 600; border-radius: 8px; padding: .65rem 1.3rem; border: 1px solid var(--border); background: #fff; color: var(--text); transition: all .15s ease; }
+    button:hover { background: #f1f5f9; }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.primary:hover { background: var(--primary-hover); }
+    .actions { display: flex; gap: .6rem; }
+
+    .levels { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+    .lv-group { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+    .lv-title { background: var(--bg); color: var(--muted); font-size: .82rem; font-weight: 600; padding: .35rem .8rem; text-align: center; border-bottom: 1px solid var(--border); user-select: none; }
+    .lv-group.active .lv-title { background: var(--accent-bg); color: var(--primary); }
+    .lv-subs { display: flex; }
+    .lv-subs button { flex: 1; border: none; border-radius: 0; padding: .5rem .9rem; font-size: .9rem; }
+    .lv-subs button + button { border-left: 1px solid var(--border); }
+    .lv-subs button[aria-checked="true"] { background: var(--primary); color: #fff; }
+
+    .caption { text-align: center; color: var(--muted); font-size: .9rem; margin-bottom: 1rem; }
+    .formula-box { background: var(--accent-bg); border: 1px solid #bfdbfe; border-radius: 10px; padding: 1.75rem 1rem; text-align: center; font-size: 1.7rem; font-family: "Cambria Math","Times New Roman",serif; overflow-x: auto; }
+
+    /* matematikai elemek */
+    sup { font-size: .7em; line-height: 0; vertical-align: baseline; position: relative; top: -.6em; margin-left: .05em; }
+    .inl { display: inline; }
+    .fraction { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; }
+    .numerator { display: block; border-bottom: 1.5px solid currentColor; padding: 0 .4em .15em; }
+    .denominator { display: block; padding: .15em .4em 0; }
+    .rad { display: inline-flex; align-items: stretch; vertical-align: -.2em; line-height: 1.15; }
+    .rad-sign { width: .75em; flex: none; height: auto; align-self: stretch; overflow: visible; }
+    .rad-body { display: inline-block; border-top: 1.5px solid currentColor; padding: .18em .15em 0 .1em; line-height: 1.15; }
+    .abs { display: inline; border-left: 1.5px solid currentColor; border-right: 1.5px solid currentColor; padding: .2em .1em 0; margin: 0 .05em; line-height: 1; }
+    .dot { padding: 0 .12em; }
+
+    .answer-title { font-size: 1.1rem; margin-bottom: .6rem; }
+    .power-note { background: var(--warn-bg); border: 1px solid #fde68a; color: var(--warn); border-radius: 8px; padding: .55rem .8rem; font-size: .92rem; margin-bottom: 1rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .6rem; }
+    .toolbar button { padding: .4rem .85rem; font-family: "Cambria Math","Times New Roman",serif; font-size: 1.15rem; line-height: 1.2; }
+    .toolbar .tip { color: var(--muted); font-size: .8rem; font-family: inherit; font-weight: 400; margin-left: .25rem; }
+    #ans { width: 100%; min-height: 3.6rem; font-family: "Cambria Math","Times New Roman",serif; font-size: 1.55rem; line-height: 1.9; padding: .35rem .8rem; border: 2px solid var(--border); border-radius: 8px; background: #fff; color: var(--text); white-space: nowrap; overflow-x: auto; cursor: text; }
+    #ans:focus { outline: none; border-color: var(--primary); }
+    #ans:empty::before { content: attr(data-placeholder); color: #94a3b8; font-size: 1.1rem; font-family: system-ui, sans-serif; }
+    #ans.ok { border-color: var(--ok); background: var(--ok-bg); }
+    #ans.bad { border-color: var(--bad); background: var(--bad-bg); }
+    #ans sup.empty { display: inline-block; min-width: .8em; height: .85em; border: 1.5px dashed var(--primary); border-radius: 3px; top: -.35em; }
+    #ans .rad-body.empty, #ans .abs.empty { min-width: .8em; min-height: 1.1em; background: #dbeafe; }
+    .fr { display: inline-flex; flex-direction: column; align-items: stretch; text-align: center; vertical-align: middle; margin: 0 .1em; line-height: 1.25; }
+    .fr-n { display: block; border-bottom: 1.5px solid currentColor; padding: 0 .3em .1em; min-width: .8em; }
+    .fr-d { display: block; padding: .1em .3em 0; min-width: .8em; }
+    #ans .fr [data-in].empty { min-width: .8em; min-height: 1em; background: #dbeafe; }
+    .title-row { display: flex; align-items: center; gap: .6rem; margin-bottom: .6rem; }
+    .title-row .answer-title { margin: 0; }
+    .help-btn { width: 1.7rem; height: 1.7rem; padding: 0; border-radius: 50%; font-size: .95rem; line-height: 1; color: var(--primary); border-color: #bfdbfe; background: var(--accent-bg); }
+    .help-btn[aria-expanded="true"] { background: var(--primary); color: #fff; }
+    .help-panel { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: .4rem .9rem .7rem; margin-bottom: 1rem; }
+    .help-panel table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+    .help-panel td { padding: .35rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .help-panel tr:last-child td { border-bottom: none; }
+    .help-panel td:first-child { white-space: nowrap; font-weight: 600; }
+    kbd { font-family: ui-monospace, monospace; background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 0 .35em; }
+    code { font-family: "Cambria Math", ui-monospace, monospace; background: #fff; padding: 0 .3em; border-radius: 4px; }
+    .answer-actions { display: flex; flex-direction: column; align-items: center; gap: .75rem; }
+    .feedback { min-height: 1.5rem; font-weight: 600; font-size: .95rem; text-align: center; }
+    .feedback.ok { color: var(--ok); } .feedback.bad { color: var(--bad); }
+
+
+    .solution-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .solution-header h2 { font-size: 1.1rem; }
+    .steps { display: flex; flex-direction: column; gap: .85rem; }
+    .step { padding: .85rem 1rem; border-left: 3px solid var(--primary); background: var(--bg); border-radius: 0 8px 8px 0; }
+    .step-title { font-size: .82rem; font-weight: 700; color: var(--primary); margin-bottom: .4rem; }
+    .step-math { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; font-family: "Cambria Math","Times New Roman",serif; font-size: 1.25rem; overflow-x: auto; padding: .15rem 0; }
+    .step-math + .step-math { margin-top: .45rem; }
+    .eq-sign { color: var(--muted); }
+    .final { background: var(--accent-bg); border: 1px solid #bfdbfe; border-radius: 8px; padding: .2rem .7rem; font-size: 1.35rem; }
+    .step-note { margin-top: .4rem; color: var(--muted); font-size: .86rem; }
+    .hidden { display: none; }
+    @media (max-width: 560px) { .lv-group { width: 100%; } .lv-subs button { padding: .55rem 0; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header><h1>Négyzetgyökvonás-generátor</h1></header>
+
+    <div class="card">
+      <div class="controls">
+        <div id="levels" class="levels" role="radiogroup" aria-label="Szint"></div>
+        <div class="actions">
+          <button id="generateBtn" class="primary">Új feladat</button>
+          <button id="fillBtn">Megoldás</button>
+        </div>
+      </div>
+      <div id="formulaDisplay" class="formula-box" aria-live="polite"></div>
+    </div>
+
+    <div class="card">
+      <div class="title-row">
+        <h2 class="answer-title">Saját válasz</h2>
+        <button type="button" id="helpBtn" class="help-btn" aria-expanded="false" aria-controls="helpPanel" aria-label="Súgó" title="Hogyan írjam be?">?</button>
+      </div>
+      <div id="helpPanel" class="help-panel hidden">
+        <table>
+          <tr><td><kbd>szóköz</kbd></td><td>gyök: megnyílik a gyökjel, és a kifejezés rögtön alatta jelenik meg. Újabb szóközzel (vagy a <kbd>→</kbd> nyíllal) kilépsz belőle. Összetett kifejezés is írható alá, pl. <code>a·b</code>.</td></tr>
+          <tr><td><kbd>v</kbd></td><td>abszolútérték-jel: nyit és zár is, ugyanúgy mint a gyök (újabb <kbd>v</kbd> vagy <kbd>→</kbd> kilép).</td></tr>
+          <tr><td><kbd>u</kbd> vagy <kbd>^</kbd></td><td>kitevő: rögtön felső indexbe ugrik. Számjegyek és mínusz kerülhetnek bele, bármely más karakter (pl. <kbd>*</kbd>) vagy a <kbd>→</kbd> kiléptet belőle.</td></tr>
+          <tr><td><kbd>*</kbd></td><td>szorzás (· jel lesz belőle); el is hagyható, pl. <code>2a</code>.</td></tr>
+          <tr><td><kbd>/</kbd></td><td>tört: a kurzor előtti tényező (a legutóbbi · után) rögtön a számláló lesz, te a nevezőt írod. A <kbd>→</kbd> nyíllal lépsz ki a nevezőből, a <kbd>↑</kbd> <kbd>↓</kbd> a számláló és a nevező között vált.</td></tr>
+          <tr><td>Összeg</td><td>mindig zárójelben: <code>(a+b)²</code>, <code>√(a+b)</code>.</td></tr>
+          <tr><td><kbd>⌫</kbd></td><td>üres gyök, abszolútérték vagy kitevő törlése.</td></tr>
+        </table>
+      </div>
+      <div class="power-note"><b>Hatványalakban válaszolj!</b> A számokat prímhatványként írd (pl. 7³, nem 343), a gyök alatt csak az maradjon, ami már nem egyszerűsíthető. Ahol a kihozott kifejezés előjele nem ismert, abszolútérték kell.</div>
+      <div class="toolbar" id="toolbar">
+        <button type="button" data-act="rad" title="Gyök (szóköz)">√</button>
+        <button type="button" data-act="abs" title="Abszolútérték (v)">| |</button>
+        <button type="button" data-act="sup" title="Kitevő (^)">xⁿ</button>
+        <button type="button" data-ins="·" title="Szorzás (*)">·</button>
+        <button type="button" data-act="frac" title="Tört (/)">a⁄b</button>
+        <button type="button" data-ins="()" data-back="1" title="Zárójel">( )</button>
+        <span class="tip">Gyorsbillentyűk: <kbd>szóköz</kbd> = √ &nbsp; <kbd>v</kbd> = | &nbsp; <kbd>u</kbd> = kitevő &nbsp; <kbd>/</kbd> = tört</span>
+      </div>
+      <div id="ans" contenteditable="true" role="textbox" aria-label="A válasz" spellcheck="false" autocapitalize="off" autocorrect="off" data-placeholder="Írd ide a választ…"></div>
+      <div class="answer-actions" style="margin-top:1rem">
+        <button id="checkBtn" class="primary">Ellenőrzés</button>
+        <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="card hidden" id="solutionCard">
+      <div class="solution-header">
+        <h2>Lépésről lépésre megoldás</h2>
+        <button id="toggleSolutionBtn" aria-controls="solutionContent" aria-expanded="false">Megoldás mutatása</button>
+      </div>
+      <div id="solutionContent" class="steps hidden"></div>
+    </div>
+  </div>
+
+<script id="core">
+// ===================== MAG (DOM nélkül) =====================
+const MINUS = "−";
+const DOT = "·";
+const fmtInt = (n) => (n < 0 ? MINUS + Math.abs(n) : String(n));
+const randInt = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const pick = (l) => l[randInt(0, l.length - 1)];
+
+function factorize(n) {
+  const r = [];
+  for (let p = 2; n > 1; p++) {
+    let k = 0;
+    while (n % p === 0) { n /= p; k++; }
+    if (k) r.push([p, k]);
+  }
+  return r;
+}
+
+// ---- AST építők ----
+const N = (n) => ({ t: "num", n });
+const L = (c) => ({ t: "let", c });
+const SUM = (terms) => ({ t: "sum", terms });
+const POW = (b, e) => ({ t: "pow", b, e });
+const MUL = (xs) => ({ t: "mul", xs });
+const DIV = (num, dens) => ({ t: "div", num, dens });
+const SQRT = (x) => ({ t: "sqrt", x });
+const ABS = (x) => ({ t: "abs", x });
+const GRP = (x) => ({ t: "grp", x });
+const mulOf = (l) => (l.length === 1 ? l[0] : MUL(l));
+
+// ---- Alapok (a feladat építőkövei) ----
+const numBase = (v) => ({ kind: "num", v });
+const letBase = (c) => ({ kind: "let", c });
+const sumBase = (t1, t2) => ({ kind: "sum", terms: [t1, t2] });
+const termStr = (t) => (t.kind === "num" ? String(t.v) : t.c);
+const sumKey = (strs) => "S" + [...strs].sort().join("+");
+const atomKey = (b) => (b.kind === "num" ? "n" + b.v : b.kind === "let" ? "L" + b.c : sumKey(b.terms.map(termStr)));
+const baseAST = (b) =>
+  b.kind === "num" ? N(b.v) : b.kind === "let" ? L(b.c)
+    : GRP(SUM(b.terms.map((t) => (t.kind === "num" ? N(t.v) : L(t.c)))));
+const powAST = (b, k) => (k === 1 ? baseAST(b) : POW(baseAST(b), k));
+function keyLabel(key) {
+  if (key[0] === "n") return key.slice(1);
+  if (key[0] === "L") return key.slice(1);
+  return "(" + key.slice(1) + ")";
+}
+
+// ---- Feladatgenerálás ----
+const NUMS5 = [1, 2, 3, 5, 7];
+const NUMS4 = [1, 3, 5, 7];
+const LETTERS1 = ["a", "b", "c", "x", "y", "z"];
+const numOrLetter = (c, pool = NUMS5, pLetter = 0.5) => (Math.random() < pLetter ? letBase(c) : numBase(pick(pool)));
+function sumOf(c1, c2, pool) {
+  for (;;) {
+    const t1 = Math.random() < 0.55 ? letBase(c1) : numBase(pick(pool));
+    const t2 = Math.random() < 0.55 ? letBase(c2) : numBase(pick(pool));
+    if (t1.kind === "let" || t2.kind === "let") return sumBase(t1, t2);
+  }
+}
+
+function buildProblem(level, sub) {
+  const e = () => randInt(1, 10);
+  const n5 = () => randInt(1, 5);
+  const id = level + "." + sub;
+  let nums = [], dens = [];
+  if (id === "1.1") nums = [{ base: numBase(pick([2, 3, 5, 7])), k: 2 * n5() }];
+  else if (id === "1.2") nums = [{ base: letBase(pick(LETTERS1)), k: 2 * n5() }];
+  else if (id === "1.3") nums = [{ base: sumOf("a", "b", NUMS4), k: 2 * n5() }];
+  else if (id === "2.1") nums = [{ base: numOrLetter("a"), k: 2 * n5() }, { base: numOrLetter("b"), k: 2 * n5() }];
+  else if (id === "2.2") nums = [{ base: numOrLetter("a"), k: 2 * n5() + 1 }];
+  else if (id === "2.3") nums = [{ base: sumOf("a", "b", NUMS5), k: 2 * n5() + 1 }];
+  else if (id === "2.4") nums = [{ base: numOrLetter("a"), k: e() }, { base: numOrLetter("b"), k: e() }, { base: sumOf("c", "d", NUMS5), k: e() }];
+  else if (id === "3.1") {
+    nums = [{ base: numOrLetter("a"), k: 2 * n5() }];
+    dens = [{ base: numOrLetter("b"), k: 2 * n5() }];
+  } else if (id === "3.2") {
+    nums = [{ base: numOrLetter("a"), k: e() }, { base: numOrLetter("b"), k: e() }];
+    dens = [{ base: numOrLetter("c"), k: e() }];
+  }
+  return { level, sub, nums, dens };
+}
+
+function radicandAST(P) {
+  const top = mulOf(P.nums.map((f) => powAST(f.base, f.k)));
+  return P.dens.length ? DIV(top, [mulOf(P.dens.map((f) => powAST(f.base, f.k)))]) : top;
+}
+
+function createProblem(level, sub) {
+  for (;;) {
+    const P = buildProblem(level, sub);
+    const all = [...P.nums, ...P.dens];
+    const keys = all.map((f) => atomKey(f.base));
+    if (new Set(keys).size !== keys.length) continue; // azonos alapok ne ismétlődjenek
+    if (all.every((f) => f.base.kind === "num" && f.base.v === 1)) continue; // triviális
+    P.ast = SQRT(radicandAST(P));
+    return P;
+  }
+}
+
+// ---- Elemzés: mi a helyes eredmény szerkezete ----
+function analyze(P) {
+  const factors = [];
+  for (const [list, den] of [[P.nums, false], [P.dens, true]]) {
+    for (const f of list) {
+      factors.push({
+        base: f.base, k: f.k, den,
+        one: f.base.kind === "num" && f.base.v === 1,
+        key: atomKey(f.base), m: Math.floor(f.k / 2), r: f.k % 2,
+      });
+    }
+  }
+  const totals = new Map();
+  for (const f of factors) if (!f.one) totals.set(f.key, (f.den ? -1 : 1) * f.k);
+  const rLetters = factors.filter((f) => !f.one && f.r === 1 && f.base.kind !== "num");
+  const forced = rLetters.length === 1 ? rLetters[0].key : null; // csak ez lehet a gyök alatt: nemnegatív
+  for (const f of factors) {
+    f.signed = !f.one && f.base.kind !== "num";
+    f.needsAbs = f.signed && f.m % 2 === 1 && f.key !== forced;
+    f.forced = f.key === forced;
+  }
+  return { factors, totals, forced };
+}
+
+// A kanonikus (tanári) megoldás szerkezete
+function canonical(P) {
+  const { factors } = analyze(P);
+  const outer = { num: [], den: [] }, rad = { num: [], den: [] };
+  for (const f of factors) {
+    if (f.one) continue;
+    const side = f.den ? "den" : "num";
+    if (f.m > 0) {
+      let part = f.m === 1 ? baseAST(f.base) : POW(baseAST(f.base), f.m);
+      if (f.needsAbs) part = ABS(part);
+      outer[side].push(part);
+    }
+    if (f.r === 1) rad[side].push(baseAST(f.base));
+  }
+  const parts = [];
+  if (outer.num.length || outer.den.length) {
+    const top = outer.num.length ? mulOf(outer.num) : N(1);
+    parts.push(outer.den.length ? DIV(top, [mulOf(outer.den)]) : top);
+  }
+  if (rad.num.length || rad.den.length) {
+    const top = rad.num.length ? mulOf(rad.num) : N(1);
+    parts.push(SQRT(rad.den.length ? DIV(top, [mulOf(rad.den)]) : top));
+  }
+  return parts.length ? mulOf(parts) : N(1);
+}
+
+// ---- Kiírás gépelhető szövegként ----
+function ser(n) {
+  switch (n.t) {
+    case "num": return String(n.n);
+    case "let": return n.c;
+    case "sum": return n.terms.map(ser).join("+");
+    case "grp": return "(" + ser(n.x) + ")";
+    case "pow": return ser(n.b) + "^" + (n.e < 0 ? "(-" + -n.e + ")" : n.e);
+    case "mul": return n.xs.map((x) => (x.t === "div" ? "(" + ser(x) + ")" : ser(x))).join(DOT);
+    case "div": return ser(n.num) + "/" + n.dens.map((d) => (d.t === "div" ? "(" + ser(d) + ")" : ser(d))).join(DOT);
+    case "sqrt": return n.x.t === "num" || n.x.t === "let" || n.x.t === "grp" ? "√" + ser(n.x) : "√(" + ser(n.x) + ")";
+    case "abs": return "|" + ser(n.x) + "|";
+  }
+  return "";
+}
+
+// ---- Szövegből szerkezet (elemző) ----
+function tokenize(src) {
+  let s = src.toLowerCase()
+    .replace(/[*×⋅∙]/g, DOT)
+    .replace(/[−–—]/g, "-")
+    .replace(/⁄/g, "/")
+    .replace(/[⁻⁰¹²³⁴-⁹]+/g, (m) =>
+      "^(" + [...m].map((ch) => (ch === "⁻" ? "-" : "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(ch))).join("") + ")")
+    .replace(/\s+/g, "");
+  const toks = [];
+  for (let i = 0; i < s.length; ) {
+    const ch = s[i];
+    if (/\d/.test(ch)) {
+      let j = i;
+      while (j < s.length && /\d/.test(s[j])) j++;
+      if (j - i > 5) throw new Error("parse");
+      toks.push({ k: "num", v: parseInt(s.slice(i, j), 10) });
+      i = j;
+    } else if (/[a-z]/.test(ch)) {
+      toks.push({ k: "let", v: ch }); i++;
+    } else if ("+-()|^/√".includes(ch) || ch === DOT) {
+      toks.push({ k: "op", v: ch }); i++;
+    } else throw new Error("parse");
+  }
+  return toks;
+}
+
+function parseAnswer(text) {
+  const toks = tokenize(text);
+  let p = 0;
+  const absStack = [false];
+  const peek = () => toks[p];
+  const isOp = (t, v) => t && t.k === "op" && t.v === v;
+  const fail = () => { throw new Error("parse"); };
+  const inAbs = () => absStack[absStack.length - 1];
+  const startsFactor = (t) =>
+    !!t && (t.k === "num" || t.k === "let" || (t.k === "op" && (t.v === "(" || t.v === "√" || (t.v === "|" && !inAbs()))));
+
+  function parseExpr() {
+    const first = parseProd();
+    const dens = [];
+    while (isOp(peek(), "/")) { p++; dens.push(parseProd()); }
+    return dens.length ? DIV(first, dens) : first;
+  }
+  function parseProd() {
+    const xs = [parseFactor()];
+    for (;;) {
+      const t = peek();
+      if (isOp(t, DOT)) { p++; xs.push(parseFactor()); continue; }
+      if (startsFactor(t)) { xs.push(parseFactor()); continue; }
+      break;
+    }
+    return xs.length === 1 ? xs[0] : MUL(xs);
+  }
+  function parseFactor() {
+    const t = peek();
+    if (!t) fail();
+    if (isOp(t, "√")) { p++; return SQRT(parsePrimaryExp()); }
+    return parsePrimaryExp();
+  }
+  function parsePrimaryExp() {
+    const b = parsePrimary();
+    if (isOp(peek(), "^")) { p++; return POW(b, parseExponent()); }
+    return b;
+  }
+  function parsePrimary() {
+    const t = toks[p++];
+    if (!t) fail();
+    if (t.k === "num") return N(t.v);
+    if (t.k === "let") return L(t.v);
+    if (isOp(t, "(")) {
+      absStack.push(false);
+      const g = parseGroup();
+      if (!isOp(toks[p++], ")")) fail();
+      absStack.pop();
+      return GRP(g);
+    }
+    if (isOp(t, "|") && !inAbs()) {
+      absStack.push(true);
+      const g = parseGroup();
+      if (!isOp(toks[p++], "|")) fail();
+      absStack.pop();
+      return ABS(g);
+    }
+    return fail();
+  }
+  function parseGroup() {
+    const first = parseExpr();
+    if (!isOp(peek(), "+")) return first;
+    const terms = [first];
+    while (isOp(peek(), "+")) { p++; terms.push(parseExpr()); }
+    if (!terms.every((x) => x.t === "num" || x.t === "let")) fail();
+    return SUM(terms);
+  }
+  function parseExponent() {
+    let paren = false;
+    if (isOp(peek(), "(")) { paren = true; p++; }
+    let neg = false;
+    if (isOp(peek(), "-")) { neg = true; p++; }
+    const t = toks[p++];
+    if (!t || t.k !== "num") fail();
+    if (paren && !isOp(toks[p++], ")")) fail();
+    return neg ? -t.v : t.v;
+  }
+
+  if (toks.length === 0) fail();
+  const ast = parseExpr();
+  if (p !== toks.length) fail();
+  return ast;
+}
+
+// ---- Kiértékelés: atomonkénti (fél-egységes) kitevők ----
+function collect(ast) {
+  const occ = [];
+  const lits = [];
+  function ev(n, scale, ctx) {
+    switch (n.t) {
+      case "num":
+        if (n.n === 0) throw new Error("parse");
+        if (n.n === 1) return;
+        lits.push({ n: n.n, inRad: ctx.inRad });
+        for (const [pr, k] of factorize(n.n)) occ.push({ key: "n" + pr, hu: k * scale, inRad: ctx.inRad, abs: false, kind: "num" });
+        return;
+      case "let": occ.push({ key: "L" + n.c, hu: scale, inRad: ctx.inRad, abs: ctx.abs, kind: "let" }); return;
+      case "sum":
+        occ.push({ key: sumKey(n.terms.map((t) => (t.t === "num" ? String(t.n) : t.c))), hu: scale, inRad: ctx.inRad, abs: ctx.abs, kind: "sum" });
+        return;
+      case "grp": ev(n.x, scale, ctx); return;
+      case "abs": ev(n.x, scale, { ...ctx, abs: true }); return;
+      case "pow": ev(n.b, scale * n.e, ctx); return;
+      case "mul": n.xs.forEach((x) => ev(x, scale, ctx)); return;
+      case "div": ev(n.num, scale, ctx); n.dens.forEach((d) => ev(d, -scale, ctx)); return;
+      case "sqrt":
+        if (scale % 2 !== 0) throw new Error("parse");
+        ev(n.x, scale / 2, { ...ctx, inRad: true });
+        return;
+    }
+  }
+  ev(ast, 2, { inRad: false, abs: false });
+  return { occ: occ.filter((o) => o.hu !== 0), lits };
+}
+
+const isPrimeNum = (n) => factorize(n).length === 1 && factorize(n)[0][1] === 1;
+
+function checkAnswer(P, text) {
+  if (text.trim() === "") return { status: "empty", ok: false, msg: "Írd be a választ!" };
+  let ast, info;
+  try { ast = parseAnswer(text); info = collect(ast); }
+  catch (e) {
+    return { status: "parse", ok: false, msg: "Ezt nem értem. Használd a √, | |, ^, ·, / jeleket; összeget zárójelben írj. Példa: |a^3|·√(a·b)" };
+  }
+  const { occ, lits } = info;
+  if (lits.some((l) => !l.inRad && !isPrimeNum(l.n))) {
+    return { status: "powerform", ok: false, msg: "Hatványalakban válaszolj: a számokat prímhatványként írd (pl. 7^3, nem 343)." };
+  }
+  const A = analyze(P);
+  const tot = new Map();
+  for (const o of occ) tot.set(o.key, (tot.get(o.key) || 0) + o.hu);
+  for (const [k, v] of [...tot]) if (v === 0) tot.delete(k);
+  const same = tot.size === A.totals.size && [...A.totals].every(([k, v]) => tot.get(k) === v);
+  if (!same) return { status: "wrong", ok: false, msg: "Nem jó, próbáld újra! Nézd át a kitevőket és azt, hogy mi marad a gyökjel alatt." };
+
+  // egyszerűsítettség: gyök alatt csak 1 kitevős (páratlan összkitevőjű) alapok
+  const radKeys = new Set(occ.filter((o) => o.inRad).map((o) => o.key));
+  if (occ.some((o) => o.inRad && Math.abs(o.hu) !== 1) || [...radKeys].some((k) => Math.abs(tot.get(k) || 0) % 2 !== 1)) {
+    return { status: "unsimplified", ok: false, msg: "Az érték jó, de a gyökjel alatt még van kivehető négyzet: a páros kitevőjű részt hozd ki a gyök alól!" };
+  }
+  const outerCount = new Map();
+  for (const o of occ) if (!o.inRad) outerCount.set(o.key, (outerCount.get(o.key) || 0) + 1);
+  if ([...outerCount.values()].some((c) => c > 1)) {
+    return { status: "combine", ok: false, msg: "Az érték jó, de az azonos alapokat vond össze egyetlen hatvánnyá!" };
+  }
+  for (const [key, c] of outerCount) {
+    if (key[0] === "n") continue;
+    const os = occ.filter((o) => !o.inRad && o.key === key);
+    const e = os.reduce((s, o) => s + o.hu, 0) / 2;
+    if (Math.abs(e) % 2 === 1 && key !== A.forced && !os.some((o) => o.abs)) {
+      return { status: "abs", ok: false, msg: `Majdnem! Az érték jó, de abszolútértékjel is kell: a(z) ${keyLabel(key)} előjele nem ismert, ezért a kihozott páratlan hatvány negatív is lehetne.` };
+    }
+  }
+  return { status: "ok", ok: true, msg: "Helyes!" };
+}
+
+// ---- Megjelenítés (AST -> HTML) ----
+const SQRT_SVG = '<svg class="rad-sign" viewBox="0 0 10 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0.4 12 L2.6 10.6 L5.4 19.4 L9.6 0.6" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+function R(n) {
+  switch (n.t) {
+    case "num": return String(n.n);
+    case "let": return `<i>${n.c}</i>`;
+    case "sum": return n.terms.map(R).join("+");
+    case "grp": return "(" + R(n.x) + ")";
+    case "pow": return R(n.b) + `<sup>${fmtInt(n.e)}</sup>`;
+    case "mul": return n.xs.map(R).join('<span class="dot">&middot;</span>');
+    case "div": return `<span class="fraction"><span class="numerator">${R(n.num)}</span><span class="denominator">${n.dens.map(R).join('<span class="dot">&middot;</span>')}</span></span>`;
+    case "sqrt": return `<span class="rad">${SQRT_SVG}<span class="rad-body"><span class="inl">${R(n.x.t === "grp" ? n.x.x : n.x)}</span></span></span>`;
+    case "abs": return `<span class="abs"><span class="inl">${R(n.x)}</span></span>`;
+  }
+  return "";
+}
+const eq = (parts) => parts.map((p) => `<span>${p}</span>`).join('<span class="eq-sign">=</span>');
+
+// ---- Lépésenkénti megoldás ----
+function buildSteps(P) {
+  const A = analyze(P);
+  const F = A.factors;
+  const steps = [];
+  const fpow = (f) => powAST(f.base, f.k);
+  const bAST = (f) => baseAST(f.base);
+  const nonOne = F.filter((f) => !f.one);
+
+  if (F.length > 1 || P.dens.length) {
+    const topS = mulOf(F.filter((f) => !f.den).map((f) => SQRT(fpow(f))));
+    const denF = F.filter((f) => f.den);
+    const split = denF.length ? DIV(topS, [mulOf(denF.map((f) => SQRT(fpow(f))))]) : topS;
+    steps.push({
+      title: "Szorzat és hányados négyzetgyöke: √(x · y) = √x · √y, &nbsp; √(x / y) = √x / √y",
+      rows: [eq([R(P.ast), R(split)])],
+      note: P.dens.length ? "A nevező nem lehet 0." : "",
+    });
+  }
+  const ones = F.filter((f) => f.one);
+  if (ones.length) {
+    steps.push({
+      title: "Az 1 bármely hatványa 1: 1<sup>k</sup> = 1, és √1 = 1",
+      rows: ones.map((f) => eq([R(SQRT(fpow(f))), "1"])),
+      note: "Az 1-gyel való szorzás nem változtat, ezért ez a tényező elhagyható.",
+    });
+  }
+  const split = (f) => {
+    const sq = f.m === 1 ? POW(bAST(f), 2) : POW(GRP(POW(bAST(f), f.m)), 2);
+    return f.r ? MUL([sq, bAST(f)]) : sq;
+  };
+  const sp = nonOne.filter((f) => f.k >= 2);
+  if (sp.length) {
+    steps.push({
+      title: "A kitevő felbontása: x<sup>k</sup> = (x<sup>m</sup>)<sup>2</sup> &middot; x<sup>r</sup> &nbsp;(a páros részt kihozzuk, r = 0 vagy 1)",
+      rows: sp.map((f) => eq([R(SQRT(fpow(f))), R(SQRT(split(f)))])),
+    });
+    const pulled = (f, abs) => {
+      const core = f.m === 1 ? bAST(f) : POW(bAST(f), f.m);
+      const outer = f.signed && abs ? ABS(core) : core;
+      return f.r ? MUL([outer, SQRT(bAST(f))]) : outer;
+    };
+    steps.push({
+      title: "Négyzet kivétele a gyök alól: √(x<sup>2</sup>) = |x|",
+      rows: sp.map((f) => eq([R(SQRT(split(f))), R(pulled(f, true))])),
+      note: "Számoknál (pozitívak) az abszolútérték-jel elmarad.",
+    });
+    const sg = sp.filter((f) => f.signed);
+    if (sg.length) {
+      const notes = sg.map((f) => {
+        const X = R(bAST(f)), Xm = f.m === 1 ? X : `${X}<sup>${f.m}</sup>`;
+        if (f.m % 2 === 0) return `<b>${Xm}</b>: páros kitevő, értéke sosem negatív, ezért |${Xm}| = ${Xm}.`;
+        if (f.forced) return `<b>${Xm}</b>: a gyök alatt maradó ${X} miatt ${X} &ge; 0 kell legyen (különben a gyök nem értelmezett), így |${Xm}| = ${Xm}.`;
+        return `<b>${Xm}</b>: páratlan kitevő, és ${X} előjele nem ismert, ezért az abszolútérték marad.`;
+      });
+      steps.push({
+        title: "Kell-e az abszolútérték?",
+        rows: sg.map((f) => {
+          const core = f.m === 1 ? bAST(f) : POW(bAST(f), f.m);
+          return eq([R(ABS(core)), R(f.needsAbs ? ABS(core) : core)]);
+        }),
+        note: notes.join("<br>"),
+      });
+    }
+  }
+  const fin = canonical(P);
+  const forcedNote = A.forced ? ` Értelmezési tartomány: ${keyLabel(A.forced)} &ge; 0.` : "";
+  steps.push({
+    title: "Végeredmény hatványalakban",
+    rows: [`<span class="final">${R(fin)}</span>`],
+    note: "A számokat prímhatványként hagyjuk meg (pl. 7<sup>3</sup>, nem 343); a gyök alatt már nincs kivehető négyzet." + forcedNote,
+  });
+  return steps;
+}
+
+const SUBS = {
+  "1.1": "√(a<sup>2n</sup>) &ndash; a &isin; {2, 3, 5, 7}, n = 1&hellip;5",
+  "1.2": "√(b<sup>2n</sup>) &ndash; betűkifejezés, n = 1&hellip;5",
+  "1.3": "√((a+b)<sup>2n</sup>) &ndash; kéttagú összeg, n = 1&hellip;5",
+  "2.1": "√(x<sup>2n</sup> &middot; y<sup>2m</sup>) &ndash; alap: 1, 2, 3, 5, 7 vagy betű",
+  "2.2": "√(a<sup>2n+1</sup>) &ndash; páratlan kitevő, n = 1&hellip;5",
+  "2.3": "√((a+b)<sup>2n+1</sup>) &ndash; összeg páratlan kitevővel",
+  "2.4": "√(a<sup>n</sup> &middot; b<sup>m</sup> &middot; (c+d)<sup>p</sup>) &ndash; kitevők 1&hellip;10",
+  "3.1": "√(a<sup>2n</sup> / b<sup>2m</sup>) &ndash; alap: 1, 2, 3, 5, 7 vagy betű",
+  "3.2": "√(a<sup>n</sup> &middot; b<sup>m</sup> / c<sup>p</sup>) &ndash; kitevők 1&hellip;10",
+};
+const LEVELS = [
+  { id: 1, title: "1. Egyszerű", subs: [1, 2, 3] },
+  { id: 2, title: "2. Szorzat gyöke", subs: [1, 2, 3, 4] },
+  { id: 3, title: "3. Hányados gyöke", subs: [1, 2] },
+];
+</script>
+
+<script id="ui">
+// ===================== FELÜLET =====================
+const $ = (id) => document.getElementById(id);
+let state = { level: 1, sub: 1, problem: null };
+const ZW = "​";
+const editor = () => $("ans");
+
+function setFeedback(text, kind) {
+  const el = $("feedback");
+  el.textContent = text;
+  el.className = "feedback" + (kind ? " " + kind : "");
+}
+
+// ---------- A szerkesztő felépítése: kitevő / gyök / abszolútérték dobozok ----------
+// Minden doboznak van egy "tartalom" eleme (data-in); a doboz mögött ZW-s szövegcsomópont tartja a kurzort.
+function mkBox(kind) {
+  let wrapper, holder;
+  if (kind === "sup") {
+    wrapper = holder = document.createElement("sup");
+  } else if (kind === "abs") {
+    wrapper = holder = document.createElement("span");
+    holder.className = "abs";
+  } else {
+    wrapper = document.createElement("span");
+    wrapper.className = "rad";
+    wrapper.innerHTML = SQRT_SVG.replace("<svg ", '<svg contenteditable="false" ');
+    holder = document.createElement("span");
+    holder.className = "rad-body";
+    wrapper.appendChild(holder);
+  }
+  holder.dataset.in = "1";
+  holder.dataset.k = kind;
+  holder.appendChild(document.createTextNode(ZW));
+  holder.classList.add("empty");
+  return { wrapper, holder };
+}
+const wrapperOf = (holder) => (["rad", "num", "den"].includes(holder.dataset.k) ? holder.parentElement : holder);
+const denOf = (fr) => fr.querySelector('[data-k="den"]');
+const numOf = (fr) => fr.querySelector('[data-k="num"]');
+
+function mkFraction() {
+  const w = document.createElement("span");
+  w.className = "fr";
+  w.innerHTML = '<span class="fr-n" data-in="1" data-k="num"></span><span class="fr-d" data-in="1" data-k="den"></span>';
+  for (const h of w.children) { h.appendChild(document.createTextNode(ZW)); h.classList.add("empty"); }
+  return w;
+}
+
+function placeCaret(node, offset) {
+  const r = document.createRange();
+  r.setStart(node, offset);
+  r.collapse(true);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+}
+
+function afterNode(wrapper) {
+  let n = wrapper.nextSibling;
+  if (!n || n.nodeType !== 3) { n = document.createTextNode(ZW); wrapper.after(n); }
+  else if (n.textContent === "") n.textContent = ZW;
+  return n;
+}
+
+function caretAfter(wrapper) {
+  const n = afterNode(wrapper);
+  placeCaret(n, n.textContent.startsWith(ZW) ? 1 : 0);
+}
+
+function caretInHolder(holder) {
+  if (!holder.firstChild || holder.firstChild.nodeType !== 3) holder.insertBefore(document.createTextNode(ZW), holder.firstChild);
+  const last = holder.lastChild;
+  if (last.nodeType === 3) placeCaret(last, last.length);
+  else caretAfter(last);
+}
+
+function currentHolder() {
+  const sel = window.getSelection();
+  if (!sel.rangeCount || !editor().contains(sel.anchorNode)) return null;
+  const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+  const h = el && el.closest("[data-in]");
+  return h && editor().contains(h) ? h : null;
+}
+
+function ensureCaret() {
+  const ed = editor();
+  ed.focus();
+  const sel = window.getSelection();
+  if (!sel.rangeCount || !ed.contains(sel.anchorNode)) {
+    if (!ed.lastChild) ed.appendChild(document.createTextNode(ZW));
+    const last = ed.lastChild;
+    if (last.nodeType === 3) placeCaret(last, last.length); else caretAfter(last);
+  }
+}
+
+function caretAtStart(holder) {
+  if (!holder.firstChild || holder.firstChild.nodeType !== 3) holder.insertBefore(document.createTextNode(ZW), holder.firstChild);
+  const f = holder.firstChild;
+  placeCaret(f, f.textContent.startsWith(ZW) ? 1 : 0);
+}
+
+// kilépés a dobozból; a számlálóból a nevezőbe lépünk
+function exitHolder(holder) {
+  if (holder.dataset.k === "num") caretAtStart(denOf(holder.parentElement));
+  else caretAfter(wrapperOf(holder));
+}
+
+// A / lenyomásakor a kurzor előtti tényező (a legutóbbi · vagy nyitó zárójel után) lesz a számláló
+function insertFraction() {
+  ensureCaret();
+  const h0 = currentHolder();
+  if (h0 && h0.dataset.k === "sup") exitHolder(h0);
+  const sel = window.getSelection();
+  const range = sel.getRangeAt(0);
+  range.deleteContents();
+  let container = range.startContainer, ref, before;
+  if (container.nodeType === 3) {
+    const tail = container.splitText(range.startOffset);
+    before = container;
+    ref = tail;
+    container = container.parentNode;
+  } else {
+    ref = container.childNodes[range.startOffset] || null;
+    before = ref ? ref.previousSibling : container.lastChild;
+  }
+  const nums = [];
+  let depth = 0;
+  let n = before;
+  while (n) {
+    if (n.nodeType === 3) {
+      const t = n.textContent;
+      let i = t.length;
+      while (i > 0) {
+        const ch = t[i - 1];
+        if (ch === ")") depth++;
+        else if (ch === "(") { if (depth === 0) break; depth--; }
+        else if (depth === 0 && (ch === DOT || ch === "+" || ch === "/")) break;
+        i--;
+      }
+      if (i > 0) { nums.unshift(n.splitText(i)); break; }
+      const prev = n.previousSibling;
+      nums.unshift(n);
+      n = prev;
+    } else if (n.nodeType === 1) {
+      if (n.classList.contains("fr")) break;
+      const prev = n.previousSibling;
+      nums.unshift(n);
+      n = prev;
+    } else n = n.previousSibling;
+  }
+  const fr = mkFraction();
+  container.insertBefore(fr, ref);
+  const num = numOf(fr);
+  for (const x of nums) num.appendChild(x);
+  afterNode(fr);
+  caretAtStart(denOf(fr));
+  afterEdit();
+}
+
+function insertBox(kind) {
+  ensureCaret();
+  let h = currentHolder();
+  if (h && h.dataset.k === "sup") { exitHolder(h); h = null; }
+  const sel = window.getSelection();
+  const range = sel.getRangeAt(0);
+  range.deleteContents();
+  const { wrapper, holder } = mkBox(kind);
+  range.insertNode(wrapper);
+  afterNode(wrapper);
+  caretInHolder(holder);
+  afterEdit();
+}
+
+function insertText(str) {
+  ensureCaret();
+  const h = currentHolder();
+  if (h && h.dataset.k === "sup" && !/^[0-9-]+$/.test(str)) exitHolder(h);
+  document.execCommand("insertText", false, str);
+  afterEdit();
+}
+
+function insertParens() {
+  insertText("()");
+  const sel = window.getSelection();
+  if (sel.modify) sel.modify("move", "backward", "character");
+}
+
+// Egy beírt karakter feldolgozása; true, ha a szerkesztő kezelte (nincs alapértelmezett viselkedés)
+function handleChar(ch) {
+  let h = currentHolder();
+  let kind = h ? h.dataset.k : null;
+  if (ch === "u" || ch === "U") ch = "^"; // u = kitevő gyorsbillentyű
+  if (ch === "^" && kind === "sup") return true;
+  if (kind === "sup" && !/^[0-9\-\u2212]$/.test(ch)) {
+    exitHolder(h); // a kitevőből bármely más karakter kiléptet
+    h = currentHolder();
+    kind = h ? h.dataset.k : null;
+  }
+  if (ch === " " || ch === "\u00A0") {
+    if (kind === "rad") exitHolder(h); else insertBox("rad");
+    return true;
+  }
+  if (ch === "v" || ch === "V") {
+    if (kind === "abs") exitHolder(h); else insertBox("abs");
+    return true;
+  }
+  if (ch === "^") { insertBox("sup"); return true; }
+  if (ch === "/") { insertFraction(); return true; }
+  if (ch === "*" || ch === "\u00D7") { insertText(DOT); return true; }
+  return false;
+}
+
+function domText(node) {
+  let out = "";
+  for (const c of node.childNodes) {
+    if (c.nodeType === 3) out += c.textContent.replace(/​/g, "");
+    else if (c.nodeType === 1) {
+      if (c.tagName === "BR") continue;
+      if (c.classList.contains("fr")) out += "((" + domText(numOf(c)) + ")/(" + domText(denOf(c)) + "))";
+      else if (c.classList.contains("rad")) out += "√(" + domText(c.querySelector("[data-in]")) + ")";
+      else if (c.dataset && c.dataset.k === "sup") out += "^(" + domText(c).replace(/−/g, "-") + ")";
+      else if (c.dataset && c.dataset.k === "abs") out += "|" + domText(c) + "|";
+      else out += domText(c);
+    }
+  }
+  return out;
+}
+const answerText = () => domText(editor());
+
+function afterEdit() {
+  const ed = editor();
+  for (const h of ed.querySelectorAll("[data-in]")) {
+    if (!h.firstChild) h.appendChild(document.createTextNode(ZW));
+    h.classList.toggle("empty", domText(h) === "" && !h.querySelector("[data-in]"));
+    // a kitevőben csak számjegy és mínusz maradhat
+    if (h.dataset.k === "sup") {
+      for (const t of h.childNodes) {
+        if (t.nodeType === 3 && /[^0-9\-−​]/.test(t.textContent)) t.textContent = t.textContent.replace(/[^0-9\-−​]/g, "");
+      }
+    }
+  }
+  for (const t of [...ed.childNodes]) {
+    if (t.nodeType === 3 && t.textContent === "" ) t.remove();
+  }
+  if (ed.textContent.replace(/​/g, "") === "" && !ed.querySelector("[data-in]")) ed.innerHTML = "";
+  ed.classList.remove("ok", "bad");
+  setFeedback("", "");
+}
+
+function atHolderStart(h, sel) {
+  const head = document.createRange();
+  head.setStart(h, 0);
+  head.setEnd(sel.anchorNode, sel.anchorOffset);
+  return head.toString().replace(/\u200B/g, "") === "" && !head.cloneContents().querySelector("*");
+}
+
+function dissolveFraction(fr) {
+  const parent = fr.parentNode;
+  const marker = document.createTextNode(ZW);
+  for (const c of [...numOf(fr).childNodes]) parent.insertBefore(c, fr);
+  parent.insertBefore(marker, fr);
+  for (const c of [...denOf(fr).childNodes]) parent.insertBefore(c, fr);
+  fr.remove();
+  placeCaret(marker, 1);
+  afterEdit();
+}
+
+function onKeyDown(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const h = currentHolder();
+  const sel = window.getSelection();
+  if (e.key === "Enter") { e.preventDefault(); onCheck(); return; }
+  if (e.key === "ArrowRight" && h && sel.isCollapsed) {
+    const tail = document.createRange();
+    tail.setStart(sel.anchorNode, sel.anchorOffset);
+    tail.setEnd(h, h.childNodes.length);
+    const frag = tail.cloneContents();
+    if (tail.toString().replace(/​/g, "") === "" && !frag.querySelector("[data-in]")) { e.preventDefault(); exitHolder(h); }
+    return;
+  }
+  if ((e.key === "ArrowUp" || e.key === "ArrowDown") && h && sel.isCollapsed && (h.dataset.k === "num" || h.dataset.k === "den")) {
+    e.preventDefault();
+    if (e.key === "ArrowDown" && h.dataset.k === "num") caretAtStart(denOf(h.parentElement));
+    if (e.key === "ArrowUp" && h.dataset.k === "den") caretInHolder(numOf(h.parentElement));
+    return;
+  }
+  if (e.key === "ArrowLeft" && h && h.dataset.k === "den" && sel.isCollapsed) {
+    const head = document.createRange();
+    head.setStart(h, 0);
+    head.setEnd(sel.anchorNode, sel.anchorOffset);
+    const frag = head.cloneContents();
+    if (head.toString().replace(/\u200B/g, "") === "" && !frag.querySelector("*")) { e.preventDefault(); caretInHolder(numOf(h.parentElement)); }
+    return;
+  }
+  if (e.key === "Backspace" && sel.isCollapsed) {
+    if (h && (h.dataset.k === "den" || h.dataset.k === "num") && atHolderStart(h, sel)) {
+      // a tört elején a backspace megszünteti a törtet: a számláló és a nevező tartalma visszakerül egymás mellé
+      e.preventDefault();
+      dissolveFraction(h.parentElement);
+      return;
+    }
+    if (h && h.dataset.k !== "num" && h.dataset.k !== "den" && domText(h) === "" && !h.querySelector("[data-in]")) {
+      e.preventDefault();
+      const w = wrapperOf(h);
+      const prev = w.previousSibling;
+      w.remove();
+      if (prev && prev.nodeType === 3) placeCaret(prev, prev.length);
+      else { ensureCaret(); }
+      afterEdit();
+      return;
+    }
+    const n = sel.anchorNode;
+    if (n && n.nodeType === 3 && editor().contains(n) && n.textContent.slice(0, sel.anchorOffset).replace(/​/g, "") === "") {
+      const prev = n.previousSibling;
+      if (prev && prev.nodeType === 1) {
+        const inner = prev.classList.contains("fr") ? denOf(prev) : prev.classList.contains("rad") ? prev.querySelector("[data-in]") : prev.dataset && prev.dataset.in ? prev : null;
+        if (inner) { e.preventDefault(); caretInHolder(inner); return; }
+      }
+    }
+    return;
+  }
+  if (e.key.length === 1 && handleChar(e.key)) e.preventDefault();
+}
+
+function onBeforeInput(e) {
+  // telefonos billentyűzet: itt érkezik a karakter
+  if (e.inputType === "insertText" && e.data && e.data.length === 1) {
+    if (handleChar(e.data)) e.preventDefault();
+  }
+}
+
+// ---------- Szerkezetből szerkesztő-tartalom (a „Megoldás" gombhoz) ----------
+function fillFrom(ast) {
+  const ed = editor();
+  ed.innerHTML = "";
+  const put = (parent, n) => {
+    const txt = (s) => parent.appendChild(document.createTextNode(s));
+    switch (n.t) {
+      case "num": txt(String(n.n)); break;
+      case "let": txt(n.c); break;
+      case "sum": n.terms.forEach((x, i) => { if (i) txt("+"); put(parent, x); }); break;
+      case "grp": txt("("); put(parent, n.x); txt(")"); break;
+      case "pow": {
+        put(parent, n.b);
+        const { wrapper, holder } = mkBox("sup");
+        holder.firstChild.textContent = ZW + fmtInt(n.e);
+        holder.classList.remove("empty");
+        parent.appendChild(wrapper);
+        parent.appendChild(document.createTextNode(ZW));
+        break;
+      }
+      case "mul": n.xs.forEach((x, i) => { if (i) txt(DOT); put(parent, x); }); break;
+      case "div": {
+        const fr = mkFraction();
+        const nh = numOf(fr), dh = denOf(fr);
+        parent.appendChild(fr);
+        put(nh, n.num);
+        n.dens.forEach((d, i) => { if (i) dh.appendChild(document.createTextNode(DOT)); put(dh, d); });
+        nh.classList.remove("empty");
+        dh.classList.remove("empty");
+        parent.appendChild(document.createTextNode(ZW));
+        break;
+      }
+      case "sqrt": case "abs": {
+        const { wrapper, holder } = mkBox(n.t === "sqrt" ? "rad" : "abs");
+        holder.textContent = "";
+        holder.appendChild(document.createTextNode(ZW));
+        holder.classList.remove("empty");
+        parent.appendChild(wrapper);
+        put(holder, n.t === "sqrt" && n.x.t === "grp" ? n.x.x : n.x);
+        parent.appendChild(document.createTextNode(ZW));
+        break;
+      }
+    }
+  };
+  put(ed, ast);
+}
+
+function renderSteps(steps) {
+  $("solutionContent").innerHTML = steps.map((s, i) => `<div class="step">
+      <div class="step-title">${i + 1}. ${s.title}</div>
+      ${s.rows.map((r) => `<div class="step-math">${r}</div>`).join("")}
+      ${s.note ? `<div class="step-note">${s.note}</div>` : ""}
+    </div>`).join("");
+}
+
+function render() {
+  const P = state.problem;
+  $("formulaDisplay").innerHTML = R(P.ast);
+  renderSteps(buildSteps(P));
+  editor().innerHTML = "";
+  afterEdit();
+  for (const btn of $("levels").querySelectorAll("button")) {
+    btn.setAttribute("aria-checked", String(Number(btn.dataset.level) === state.level && Number(btn.dataset.sub) === state.sub));
+  }
+  for (const g of $("levels").querySelectorAll(".lv-group")) g.classList.toggle("active", Number(g.dataset.level) === state.level);
+}
+
+function generate() {
+  state.problem = createProblem(state.level, state.sub);
+  render();
+}
+
+function onCheck() {
+  const res = checkAnswer(state.problem, answerText());
+  const el = editor();
+  el.classList.remove("ok", "bad");
+  if (res.status !== "empty") el.classList.add(res.ok ? "ok" : "bad");
+  setFeedback(res.msg, res.ok ? "ok" : "bad");
+}
+
+function fillAnswer() {
+  fillFrom(canonical(state.problem));
+  const ed = editor();
+  ed.classList.remove("bad");
+  ed.classList.add("ok");
+  setFeedback("A helyes megoldás beírva.", "ok");
+}
+
+function init() {
+  $("levels").innerHTML = LEVELS.map((lv) => `<div class="lv-group" data-level="${lv.id}"><div class="lv-title">${lv.title}</div><div class="lv-subs">${
+    lv.subs.map((s) => `<button type="button" role="radio" aria-checked="false" data-level="${lv.id}" data-sub="${s}">${lv.id}.${s}</button>`).join("")
+  }</div></div>`).join("");
+  $("levels").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-sub]");
+    if (!b) return;
+    state.level = Number(b.dataset.level);
+    state.sub = Number(b.dataset.sub);
+    generate();
+  });
+  $("generateBtn").addEventListener("click", generate);
+  $("fillBtn").addEventListener("click", fillAnswer);
+  $("checkBtn").addEventListener("click", onCheck);
+  $("helpBtn").addEventListener("click", (e) => {
+    const hidden = $("helpPanel").classList.toggle("hidden");
+    e.currentTarget.setAttribute("aria-expanded", String(!hidden));
+  });
+  $("toggleSolutionBtn").addEventListener("click", (e) => {
+    const hidden = $("solutionContent").classList.toggle("hidden");
+    e.currentTarget.textContent = hidden ? "Megoldás mutatása" : "Megoldás elrejtése";
+    e.currentTarget.setAttribute("aria-expanded", String(!hidden));
+  });
+  const ed = editor();
+  ed.addEventListener("keydown", onKeyDown);
+  ed.addEventListener("beforeinput", onBeforeInput);
+  ed.addEventListener("input", afterEdit);
+  ed.addEventListener("paste", (e) => {
+    e.preventDefault();
+    const t = (e.clipboardData ? e.clipboardData.getData("text/plain") : "").replace(/\s+/g, "");
+    if (t) insertText(t);
+  });
+  $("toolbar").addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
+  $("toolbar").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.act === "rad" || b.dataset.act === "abs") {
+      ensureCaret();
+      const h = currentHolder();
+      if (h && h.dataset.k === b.dataset.act) { exitHolder(h); afterEdit(); } else insertBox(b.dataset.act);
+    } else if (b.dataset.act === "sup") {
+      ensureCaret();
+      const h = currentHolder();
+      if (!(h && h.dataset.k === "sup")) insertBox("sup");
+    } else if (b.dataset.act === "frac") insertFraction();
+    else if (b.dataset.ins === "()") insertParens();
+    else if (b.dataset.ins) insertText(b.dataset.ins);
+  });
+  generate();
+}
+init();
+</script>
+</body>
+</html>
